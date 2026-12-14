@@ -193,8 +193,14 @@ jobs:
           path: rexglue-sdk/out
           key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}
 
+      - name: Install spirv-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y spirv-tools
       - name: Build the game shell (GTAV_GAME_DLL layout)
         run: |
+          set -e
+          source ~/android-tools/env.sh
           set -e
           source ~/android-tools/env.sh
           # The shell layout needs no generated sources: GTAV_GAME_DLL=ON skips generated/rexglue.cmake,
