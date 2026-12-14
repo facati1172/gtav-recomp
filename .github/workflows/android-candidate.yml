@@ -22,7 +22,7 @@ on:
       ref:
         description: Branch, tag or commit to build
         required: true
-        default: max-perf
+        default: main
       extra_pr:
         description: Optional pull request number to merge into the build (test a PR)
         required: false
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: andrewnakas/gtav-recomp
-          ref: max-perf
+          ref: main
           persist-credentials: false
           fetch-depth: 0
 
