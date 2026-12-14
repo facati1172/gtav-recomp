@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: andrewnakas/gtav-recomp
-          ref: refs/pull/134/head
+          ref: max-perf
           persist-credentials: false
           fetch-depth: 0
 
