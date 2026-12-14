@@ -49,7 +49,8 @@ jobs:
       - name: Check out the source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          repository: andrewnakas/gtav-recomp
+          ref: refs/pull/134/head
           persist-credentials: false
           fetch-depth: 0
 
