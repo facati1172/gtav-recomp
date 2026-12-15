@@ -1,0 +1,39 @@
+name: Build Windows Launcher (No AVX2)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          repository: andrewnakas/gtav-recomp
+          ref: main
+
+      - name: Remove AVX2 check in launcher
+        shell: python
+        run: |
+          import pathlib
+          for p in pathlib.Path("loader").rglob("*"):
+              if p.is_file() and p.suffix in {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"}:
+                  txt = p.read_text(encoding="utf-8", errors="ignore")
+                  if "AVX2" in txt or "IsProcessorFeaturePresent" in txt:
+                      txt = txt.replace("IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)", "1")
+                      txt = txt.replace("IsProcessorFeaturePresent(40)", "1")
+                      p.write_text(txt, encoding="utf-8")
+
+      - name: Build launcher
+        shell: cmd
+        run: call build_launcher.cmd
+
+      - name: Upload launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtav-launcher-noavx2
+          path: |
+            *.exe
+            out/**/*.exe
+            build/**/*.exe
