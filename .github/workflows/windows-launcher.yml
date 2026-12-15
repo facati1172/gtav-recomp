@@ -1,4 +1,4 @@
-name: Build Windows Launcher (No AVX2)
+name: Build Windows Game (No AVX2)
 
 on:
   workflow_dispatch:
@@ -7,11 +7,12 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: Checkout main
+      - name: Checkout gtav-recomp
         uses: actions/checkout@v4
         with:
           repository: andrewnakas/gtav-recomp
           ref: main
+          submodules: recursive
 
       - name: Checkout rexglue-sdk
         uses: actions/checkout@v4
@@ -20,26 +21,43 @@ jobs:
           path: rexglue-sdk
           submodules: recursive
 
-      - name: Patch AVX2 check in loader/src/install.cpp
+      - name: Setup MSVC and Clang
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Patch AVX2 out of rexglue-sdk
         shell: python
         run: |
           import pathlib
-          p = pathlib.Path("loader/src/install.cpp")
-          txt = p.read_text(encoding="utf-8", errors="ignore")
-          txt = txt.replace("!IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)", "false")
-          p.write_text(txt, encoding="utf-8")
+          for p in pathlib.Path("rexglue-sdk").rglob("CMakeLists.txt"):
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              if "x86-64-v3" in txt or "AVX2" in txt or "march=native" in txt:
+                  txt = txt.replace("-march=x86-64-v3", "-msse4.1")
+                  txt = txt.replace("-march=native", "-msse4.1")
+                  txt = txt.replace("/arch:AVX2", "")
+                  txt = txt.replace("-mavx2", "-msse4.1")
+                  p.write_text(txt, encoding="utf-8")
 
-      - name: Setup MSVC
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Configure and build launcher
+      - name: Build rexglue-sdk
         shell: cmd
         run: |
-          cmake -G Ninja -S loader -B build-launcher -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER=cl -DGTAV_SDK_THIRDPARTY="%CD%\rexglue-sdk\thirdparty"
-          cmake --build build-launcher --config Release
+          cmake -G Ninja -S rexglue-sdk -B build-sdk -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="%CD%\sdk-install" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build-sdk --target install
 
-      - name: Upload launcher
+      - name: Build gtav_fast.exe (No AVX2)
+        shell: cmd
+        run: |
+          cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\sdk-install" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
+          cmake --build build-gtav
+
+      - name: Package files
+        shell: cmd
+        run: |
+          mkdir out-win
+          copy /y build-gtav\gtav.exe out-win\gtav_fast.exe
+          copy /y sdk-install\bin\*.dll out-win\
+
+      - name: Upload Windows Game (No AVX2)
         uses: actions/upload-artifact@v4
         with:
-          name: gtav-launcher-noavx2
-          path: build-launcher/**/*.exe
+          name: gtav-win-noavx2
+          path: out-win/*
