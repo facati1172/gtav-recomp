@@ -27,22 +27,22 @@ jobs:
       - name: Patch AVX2 and Clang version in rexglue-sdk
         shell: python
         run: |
-          import pathlib
+          import pathlib, re
+          for p in pathlib.Path("rexglue-sdk").rglob("*.cmake"):
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              txt = txt.replace("-march=x86-64-v3", "-msse4.1").replace("-march=native", "-msse4.1").replace("/arch:AVX2", "").replace("-mavx2", "-msse4.1")
+              p.write_text(txt, encoding="utf-8")
           for p in pathlib.Path("rexglue-sdk").rglob("CMakeLists.txt"):
               txt = p.read_text(encoding="utf-8", errors="ignore")
-              txt = txt.replace("-march=x86-64-v3", "-msse4.1")
-              txt = txt.replace("-march=native", "-msse4.1")
-              txt = txt.replace("/arch:AVX2", "")
-              txt = txt.replace("-mavx2", "-msse4.1")
-              txt = txt.replace("VERSION_LESS 22", "VERSION_LESS 20")
-              txt = txt.replace("VERSION_LESS \"22\"", "VERSION_LESS \"20\"")
-              txt = txt.replace("Clang 22", "Clang 20")
+              txt = txt.replace("-march=x86-64-v3", "-msse4.1").replace("-march=native", "-msse4.1").replace("/arch:AVX2", "").replace("-mavx2", "-msse4.1")
+              txt = re.sub(r'VERSION_LESS\s+"?22(\.0)?"?', 'VERSION_LESS "20.0"', txt)
+              txt = txt.replace("ReXGlue requires Clang 22", "ReXGlue requires Clang 20")
               p.write_text(txt, encoding="utf-8")
 
       - name: Build rexglue-sdk
         shell: cmd
         run: |
-          cmake -G Ninja -S rexglue-sdk -B build-sdk -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="%CD%\sdk-install" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake -G Ninja -S rexglue-sdk -B build-sdk -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="%CD%\sdk-install" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DREXGLUE_BUILD_EXAMPLES=OFF -DREXGLUE_BUILD_TESTS=OFF
           cmake --build build-sdk --target install
 
       - name: Build gtav_fast.exe (No AVX2)
