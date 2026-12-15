@@ -13,27 +13,18 @@ jobs:
           repository: andrewnakas/gtav-recomp
           ref: main
 
-      - name: Remove AVX2 check in launcher
+      - name: Inspect build_launcher.cmd and AVX2 check
         shell: python
         run: |
           import pathlib
-          for p in pathlib.Path("loader").rglob("*"):
-              if p.is_file() and p.suffix in {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"}:
+          print("=== build_launcher.cmd ===")
+          print(pathlib.Path("build_launcher.cmd").read_text(errors="ignore"))
+          print("=== AVX2 matches ===")
+          for p in pathlib.Path(".").rglob("*"):
+              if p.is_file() and p.suffix in {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".cmake", ".txt"}:
                   txt = p.read_text(encoding="utf-8", errors="ignore")
-                  if "AVX2" in txt or "IsProcessorFeaturePresent" in txt:
-                      txt = txt.replace("IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)", "1")
-                      txt = txt.replace("IsProcessorFeaturePresent(40)", "1")
-                      p.write_text(txt, encoding="utf-8")
-
-      - name: Build launcher
-        shell: cmd
-        run: call build_launcher.cmd
-
-      - name: Upload launcher
-        uses: actions/upload-artifact@v4
-        with:
-          name: gtav-launcher-noavx2
-          path: |
-            *.exe
-            out/**/*.exe
-            build/**/*.exe
+                  if "has no AVX2" in txt or "IsProcessorFeaturePresent" in txt:
+                      print("FOUND IN:", p)
+                      for i, line in enumerate(txt.splitlines(), 1):
+                          if "AVX2" in line or "IsProcessorFeaturePresent" in line:
+                              print(f"  {i}: {line}")
