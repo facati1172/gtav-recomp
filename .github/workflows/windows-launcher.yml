@@ -21,8 +21,13 @@ jobs:
           path: rexglue-sdk
           submodules: recursive
 
-      - name: Setup MSVC and Clang
+      - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Clang 22
+        uses: KyleMayes/install-llvm-action@v2
+        with:
+          version: "22"
 
       - name: Patch AVX2 out of rexglue-sdk
         shell: python
