@@ -29,10 +29,12 @@ jobs:
           txt = txt.replace("!IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)", "false")
           p.write_text(txt, encoding="utf-8")
 
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Configure and build launcher
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
           cmake -G Ninja -S loader -B build-launcher -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER=cl -DGTAV_SDK_THIRDPARTY="%CD%\rexglue-sdk\thirdparty"
           cmake --build build-launcher --config Release
 
