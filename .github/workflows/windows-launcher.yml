@@ -24,23 +24,20 @@ jobs:
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Install Clang 22
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "22"
-
-      - name: Patch AVX2 out of rexglue-sdk
+      - name: Patch AVX2 and Clang version in rexglue-sdk
         shell: python
         run: |
           import pathlib
           for p in pathlib.Path("rexglue-sdk").rglob("CMakeLists.txt"):
               txt = p.read_text(encoding="utf-8", errors="ignore")
-              if "x86-64-v3" in txt or "AVX2" in txt or "march=native" in txt:
-                  txt = txt.replace("-march=x86-64-v3", "-msse4.1")
-                  txt = txt.replace("-march=native", "-msse4.1")
-                  txt = txt.replace("/arch:AVX2", "")
-                  txt = txt.replace("-mavx2", "-msse4.1")
-                  p.write_text(txt, encoding="utf-8")
+              txt = txt.replace("-march=x86-64-v3", "-msse4.1")
+              txt = txt.replace("-march=native", "-msse4.1")
+              txt = txt.replace("/arch:AVX2", "")
+              txt = txt.replace("-mavx2", "-msse4.1")
+              txt = txt.replace("VERSION_LESS 22", "VERSION_LESS 20")
+              txt = txt.replace("VERSION_LESS \"22\"", "VERSION_LESS \"20\"")
+              txt = txt.replace("Clang 22", "Clang 20")
+              p.write_text(txt, encoding="utf-8")
 
       - name: Build rexglue-sdk
         shell: cmd
