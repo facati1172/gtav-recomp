@@ -13,10 +13,12 @@ jobs:
           repository: andrewnakas/gtav-recomp
           ref: main
 
-      - name: Clone rexglue-sdk
-        shell: cmd
-        run: |
-          git clone --depth 1 https://github.com rexglue-sdk || git clone --depth 1 https://github.com rexglue-sdk
+      - name: Checkout rexglue-sdk
+        uses: actions/checkout@v4
+        with:
+          repository: rexglue/rexglue-sdk
+          path: rexglue-sdk
+          submodules: recursive
 
       - name: Patch AVX2 check in loader/src/install.cpp
         shell: python
