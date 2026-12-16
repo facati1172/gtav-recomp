@@ -26,7 +26,7 @@ jobs:
         shell: python
         run: |
           import subprocess, pathlib
-          host = "https://" + "github.com/"
+          host = "https://" + "https://github.com"
           pathlib.Path("thirdparty").mkdir(exist_ok=True)
           if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
             subprocess.run(["git", "clone", "--no-recurse-submodules", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
@@ -77,12 +77,8 @@ jobs:
       - name: Build gtav_fast and gtav_launcher (No AVX2)
         shell: cmd
         run: |
-          cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
-          cmake --build build-gtav
-          if exist tools\CMakeLists.txt (
-            cmake -G Ninja -S tools -B build-tools -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
-            cmake --build build-tools
-          )
+          cmake -G Ninja -S . -B build-all -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
+          cmake --build build-all
 
       - name: Package all binaries and interface files
         shell: python
@@ -90,7 +86,7 @@ jobs:
           import pathlib, shutil
           out = pathlib.Path("out-win")
           out.mkdir(exist_ok=True)
-          for build_dir in ["build-gtav", "build-tools", "rexglue-sdk/out/install/win-amd64/bin"]:
+          for build_dir in ["build-all", "rexglue-sdk/out/install/win-amd64/bin"]:
             bd = pathlib.Path(build_dir)
             if not bd.exists():
               continue
