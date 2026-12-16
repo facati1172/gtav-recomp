@@ -29,7 +29,7 @@ jobs:
           host = "https://github.com"
           pathlib.Path("thirdparty").mkdir(exist_ok=True)
           if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
-            subprocess.run(["git", "clone", "--no-recurse-submodules", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
+            subprocess.run(["git", "clone", "--no-recurse-submodules", host + "/renderbag/plume.git", "thirdparty/plume"], check=True)
             rev = subprocess.check_output(["git", "-C", "thirdparty/plume", "rev-list", "-n", "1", "--before=2026-10-30", "HEAD"], text=True).strip()
             if rev:
               subprocess.run(["git", "-C", "thirdparty/plume", "checkout", "-f", rev], check=True)
@@ -37,7 +37,7 @@ jobs:
           for p in pathlib.Path(".").rglob("plume-gtav*.patch"):
             subprocess.run(["git", "-C", "thirdparty/plume", "apply", "--ignore-whitespace", str(p.resolve())], check=True)
           if not pathlib.Path("thirdparty/XenosRecomp/CMakeLists.txt").exists():
-            subprocess.run(["git", "clone", "--no-recurse-submodules", host + "hedge-dev/XenosRecomp.git", "thirdparty/XenosRecomp"], check=True)
+            subprocess.run(["git", "clone", "--no-recurse-submodules", host + "/hedge-dev/XenosRecomp.git", "thirdparty/XenosRecomp"], check=True)
             rev_xr = subprocess.check_output(["git", "-C", "thirdparty/XenosRecomp", "rev-list", "-n", "1", "--before=2026-10-30", "HEAD"], text=True).strip()
             if rev_xr:
               subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "checkout", "-f", rev_xr], check=True)
@@ -102,4 +102,3 @@ jobs:
         with:
           name: gtav-win-noavx2-main
           path: out-win/*
-
