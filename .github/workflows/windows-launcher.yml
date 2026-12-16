@@ -29,7 +29,7 @@ jobs:
           host = "https://" + "github.com/"
           pathlib.Path("thirdparty").mkdir(exist_ok=True)
           if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
-            subprocess.run(["git", "clone", "--recursive", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
+            subprocess.run(["git", "clone", "--recursive", host + "andrewnakas/plume.git", "thirdparty/plume"], check=True)
           for p in pathlib.Path(".").rglob("plume-gtav*.patch"):
             subprocess.run(["git", "-C", "thirdparty/plume", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
           if not pathlib.Path("thirdparty/XenosRecomp/CMakeLists.txt").exists():
