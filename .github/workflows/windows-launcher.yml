@@ -12,7 +12,13 @@ jobs:
         with:
           repository: andrewnakas/gtav-recomp
           ref: main
-          submodules: recursive
+
+      - name: Init gtav-recomp submodules via HTTPS
+        shell: cmd
+        run: |
+          powershell -Command "(Get-Content .gitmodules) -replace 'git@github\.com:', 'https://github.com' | Set-Content .gitmodules"
+          git submodule sync --recursive
+          git submodule update --init --recursive
 
       - name: Checkout rexglue-sdk
         uses: actions/checkout@v4
@@ -29,7 +35,9 @@ jobs:
         shell: python
         run: |
           import pathlib, re
-          for folder in ["rexglue-sdk", "gtav"]:
+          for folder in ["rexglue-sdk", "gtav", "thirdparty"]:
+            if not pathlib.Path(folder).exists():
+              continue
             for ext in ("*.cmake", "CMakeLists.txt", "*.cpp", "*.h"):
               for p in pathlib.Path(folder).rglob(ext):
                 txt = p.read_text(encoding="utf-8", errors="ignore")
