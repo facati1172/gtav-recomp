@@ -29,15 +29,21 @@ jobs:
           host = "https://" + "github.com/"
           pathlib.Path("thirdparty").mkdir(exist_ok=True)
           if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
-            subprocess.run(["git", "clone", "--recursive", host + "andrewnakas/plume.git", "thirdparty/plume"], check=True)
-          for p in pathlib.Path(".").rglob("plume-gtav*.patch"):
-            subprocess.run(["git", "-C", "thirdparty/plume", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
+            subprocess.run(["git", "clone", "--recursive", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
+            rev = subprocess.check_output(["git", "-C", "thirdparty/plume", "rev-list", "-n", "1", "--before=2026-10-30", "HEAD"], text=True).strip()
+            if rev:
+              subprocess.run(["git", "-C", "thirdparty/plume", "checkout", rev], check=True)
+              subprocess.run(["git", "-C", "thirdparty/plume", "submodule", "update", "--init", "--recursive"], check=True)
+          subprocess.run(["git", "-C", "thirdparty/plume", "apply", "--ignore-whitespace", str(pathlib.Path("plume-gtav.patch").resolve())], check=True)
           if not pathlib.Path("thirdparty/XenosRecomp/CMakeLists.txt").exists():
             subprocess.run(["git", "clone", "--recursive", host + "hedge-dev/XenosRecomp.git", "thirdparty/XenosRecomp"], check=True)
-          for p in pathlib.Path(".").rglob("xenosrecomp-gtav*.patch"):
-            subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
-          for p in pathlib.Path(".").rglob("rexglue-sdk-gtav*.patch"):
-            subprocess.run(["git", "-C", "rexglue-sdk", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
+            rev_xr = subprocess.check_output(["git", "-C", "thirdparty/XenosRecomp", "rev-list", "-n", "1", "--before=2026-10-30", "HEAD"], text=True).strip()
+            if rev_xr:
+              subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "checkout", rev_xr], check=True)
+              subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "submodule", "update", "--init", "--recursive"], check=True)
+          subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "apply", "--ignore-whitespace", str(pathlib.Path("xenosrecomp-gtav.patch").resolve())], check=True)
+          if pathlib.Path("rexglue-sdk-gtav-windows.patch").exists():
+            subprocess.run(["git", "-C", "rexglue-sdk", "apply", "--ignore-whitespace", str(pathlib.Path("rexglue-sdk-gtav-windows.patch").resolve())], check=False)
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
