@@ -12,13 +12,7 @@ jobs:
         with:
           repository: andrewnakas/gtav-recomp
           ref: main
-
-      - name: Init gtav-recomp submodules via HTTPS
-        shell: cmd
-        run: |
-          powershell -Command "(Get-Content .gitmodules) -replace 'git@github\.com:', 'https://github.com' | Set-Content .gitmodules"
-          git submodule sync --recursive
-          git submodule update --init --recursive
+          submodules: recursive
 
       - name: Checkout rexglue-sdk
         uses: actions/checkout@v4
@@ -27,6 +21,16 @@ jobs:
           ref: f5337cdc947ff6d4c4196737e2c807a48f2a1fc2
           path: rexglue-sdk
           submodules: recursive
+
+      - name: Clone plume and apply patch
+        shell: cmd
+        run: |
+          if not exist thirdparty mkdir thirdparty
+          if not exist thirdparty\plume (
+            git clone --recursive https://github.com thirdparty\plume
+            if exist tools\patches\plume-gtav.patch git -C thirdparty\plume apply ..\..\tools\patches\plume-gtav.patch
+            if exist patches\plume-gtav.patch git -C thirdparty\plume apply ..\..\patches\plume-gtav.patch
+          )
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
