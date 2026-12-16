@@ -54,7 +54,7 @@ jobs:
         shell: python
         run: |
           import pathlib, re
-          for folder in ["rexglue-sdk", "gtav", "thirdparty"]:
+          for folder in ["rexglue-sdk", "gtav", "tools", "thirdparty"]:
             if not pathlib.Path(folder).exists():
               continue
             for ext in ("*.cmake", "CMakeLists.txt", "*.cpp", "*.h"):
@@ -79,16 +79,27 @@ jobs:
         run: |
           cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
           cmake --build build-gtav
+          if exist tools\CMakeLists.txt (
+            cmake -G Ninja -S tools -B build-tools -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS" -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
+            cmake --build build-tools
+          )
 
-      - name: Package files
-        shell: cmd
+      - name: Package all binaries and interface files
+        shell: python
         run: |
-          mkdir out-win
-          copy /y build-gtav\*.exe out-win\
-          if exist build-gtav\*.dll copy /y build-gtav\*.dll out-win\
-          copy /y rexglue-sdk\out\install\win-amd64\bin\*.dll out-win\
-          if exist build-gtav\shaders xcopy /e /i /y build-gtav\shaders out-win\shaders
-          if exist build-gtav\resources xcopy /e /i /y build-gtav\resources out-win\resources
+          import pathlib, shutil
+          out = pathlib.Path("out-win")
+          out.mkdir(exist_ok=True)
+          for build_dir in ["build-gtav", "build-tools", "rexglue-sdk/out/install/win-amd64/bin"]:
+            bd = pathlib.Path(build_dir)
+            if not bd.exists():
+              continue
+            for ext in ("*.exe", "*.dll", "*.lib"):
+              for f in bd.rglob(ext):
+                if "CMakeFiles" not in str(f):
+                  shutil.copy2(f, out / f.name)
+          if pathlib.Path("android/interface").exists():
+            shutil.copytree("android/interface", out / "android_interface", dirs_exist_ok=True)
 
       - name: Upload Windows Game (No AVX2)
         uses: actions/upload-artifact@v4
