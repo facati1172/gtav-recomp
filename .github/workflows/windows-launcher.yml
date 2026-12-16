@@ -26,7 +26,7 @@ jobs:
         shell: python
         run: |
           import subprocess, pathlib
-          host = "https://" + "https://github.com"
+          host = "https://github.com"
           pathlib.Path("thirdparty").mkdir(exist_ok=True)
           if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
             subprocess.run(["git", "clone", "--no-recurse-submodules", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
