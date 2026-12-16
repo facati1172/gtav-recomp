@@ -85,8 +85,10 @@ jobs:
         run: |
           mkdir out-win
           copy /y build-gtav\*.exe out-win\
+          if exist build-gtav\*.dll copy /y build-gtav\*.dll out-win\
           copy /y rexglue-sdk\out\install\win-amd64\bin\*.dll out-win\
-          xcopy /e /i /y android out-win\android
+          if exist build-gtav\shaders xcopy /e /i /y build-gtav\shaders out-win\shaders
+          if exist build-gtav\resources xcopy /e /i /y build-gtav\resources out-win\resources
 
       - name: Upload Windows Game (No AVX2)
         uses: actions/upload-artifact@v4
