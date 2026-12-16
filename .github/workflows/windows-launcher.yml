@@ -22,20 +22,22 @@ jobs:
           path: rexglue-sdk
           submodules: recursive
 
-      - name: Fetch thirdparty plume and XenosRecomp
+      - name: Fetch thirdparty dependencies and apply patches
         shell: python
         run: |
-          import subprocess, pathlib, os
+          import subprocess, pathlib
           host = "https://" + "github.com/"
           pathlib.Path("thirdparty").mkdir(exist_ok=True)
           if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
             subprocess.run(["git", "clone", "--recursive", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
-            for p in pathlib.Path(".").rglob("plume-gtav.patch"):
-              subprocess.run(["git", "-C", "thirdparty/plume", "apply", str(p.resolve())], check=False)
+          for p in pathlib.Path(".").rglob("plume-gtav*.patch"):
+            subprocess.run(["git", "-C", "thirdparty/plume", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
           if not pathlib.Path("thirdparty/XenosRecomp/CMakeLists.txt").exists():
             subprocess.run(["git", "clone", "--recursive", host + "hedge-dev/XenosRecomp.git", "thirdparty/XenosRecomp"], check=True)
-            for p in pathlib.Path(".").rglob("xenosrecomp-gtav.patch"):
-              subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "apply", str(p.resolve())], check=False)
+          for p in pathlib.Path(".").rglob("xenosrecomp-gtav*.patch"):
+            subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
+          for p in pathlib.Path(".").rglob("rexglue-sdk-gtav*.patch"):
+            subprocess.run(["git", "-C", "rexglue-sdk", "apply", "--ignore-whitespace", str(p.resolve())], check=False)
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -67,7 +69,7 @@ jobs:
       - name: Build gtav_fast and gtav_launcher (No AVX2)
         shell: cmd
         run: |
-          cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk"
+          cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk\src"
           cmake --build build-gtav
 
       - name: Package files
