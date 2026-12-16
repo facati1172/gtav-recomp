@@ -22,6 +22,17 @@ jobs:
           path: rexglue-sdk
           submodules: recursive
 
+      - name: Ensure thirdparty/plume exists
+        shell: cmd
+        run: |
+          if not exist thirdparty\plume\CMakeLists.txt (
+            if exist rexglue-sdk\thirdparty\plume\CMakeLists.txt (
+              xcopy /e /i /y rexglue-sdk\thirdparty\plume thirdparty\plume
+            ) else (
+              git clone --recursive https://github.com thirdparty\plume
+            )
+          )
+
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
@@ -29,7 +40,9 @@ jobs:
         shell: python
         run: |
           import pathlib, re
-          for folder in ["rexglue-sdk", "gtav"]:
+          for folder in ["rexglue-sdk", "gtav", "thirdparty"]:
+            if not pathlib.Path(folder).exists():
+              continue
             for ext in ("*.cmake", "CMakeLists.txt", "*.cpp", "*.h"):
               for p in pathlib.Path(folder).rglob(ext):
                 txt = p.read_text(encoding="utf-8", errors="ignore")
