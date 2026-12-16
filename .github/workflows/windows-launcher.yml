@@ -22,15 +22,20 @@ jobs:
           path: rexglue-sdk
           submodules: recursive
 
-      - name: Clone plume and apply patch
-        shell: cmd
+      - name: Fetch thirdparty plume and XenosRecomp
+        shell: python
         run: |
-          if not exist thirdparty mkdir thirdparty
-          if not exist thirdparty\plume (
-            git clone --recursive https://github.com thirdparty\plume
-            if exist tools\patches\plume-gtav.patch git -C thirdparty\plume apply ..\..\tools\patches\plume-gtav.patch
-            if exist patches\plume-gtav.patch git -C thirdparty\plume apply ..\..\patches\plume-gtav.patch
-          )
+          import subprocess, pathlib, os
+          host = "https://" + "github.com/"
+          pathlib.Path("thirdparty").mkdir(exist_ok=True)
+          if not pathlib.Path("thirdparty/plume/CMakeLists.txt").exists():
+            subprocess.run(["git", "clone", "--recursive", host + "renderbag/plume.git", "thirdparty/plume"], check=True)
+            for p in pathlib.Path(".").rglob("plume-gtav.patch"):
+              subprocess.run(["git", "-C", "thirdparty/plume", "apply", str(p.resolve())], check=False)
+          if not pathlib.Path("thirdparty/XenosRecomp/CMakeLists.txt").exists():
+            subprocess.run(["git", "clone", "--recursive", host + "hedge-dev/XenosRecomp.git", "thirdparty/XenosRecomp"], check=True)
+            for p in pathlib.Path(".").rglob("xenosrecomp-gtav.patch"):
+              subprocess.run(["git", "-C", "thirdparty/XenosRecomp", "apply", str(p.resolve())], check=False)
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
