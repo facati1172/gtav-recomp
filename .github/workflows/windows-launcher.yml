@@ -33,10 +33,10 @@ jobs:
             for ext in ("*.cmake", "CMakeLists.txt", "*.cpp", "*.h"):
               for p in pathlib.Path(folder).rglob(ext):
                 txt = p.read_text(encoding="utf-8", errors="ignore")
-                txt = txt.replace("-march=x86-64-v3", "-msse4.1")
-                txt = txt.replace("-march=native", "-msse4.1")
+                txt = txt.replace("-march=x86-64-v3", "-msse4.2")
+                txt = txt.replace("-march=native", "-msse4.2")
                 txt = txt.replace("/arch:AVX2", "")
-                txt = txt.replace("-mavx2", "-msse4.1")
+                txt = txt.replace("-mavx2", "-msse4.2")
                 txt = re.sub(r'(Clang|clang|VERSION_LESS)\s+22(\.\d+)*', r'\1 20.0', txt)
                 txt = txt.replace('"22"', '"20"').replace('"22.0"', '"20.0"')
                 p.write_text(txt, encoding="utf-8")
@@ -44,13 +44,13 @@ jobs:
       - name: Build rexglue-sdk
         shell: cmd
         run: |
-          cmake -G Ninja -S rexglue-sdk -B build-sdk -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="%CD%\rexglue-sdk\out\install\win-amd64" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DCMAKE_CXX_FLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DREXGLUE_BUILD_EXAMPLES=OFF -DREXGLUE_BUILD_TESTS=OFF
+          cmake -G Ninja -S rexglue-sdk -B build-sdk -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="%CD%\rexglue-sdk\out\install\win-amd64" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DREXGLUE_BUILD_EXAMPLES=OFF -DREXGLUE_BUILD_TESTS=OFF
           cmake --build build-sdk --target install
 
       - name: Build gtav_fast and gtav_launcher (No AVX2)
         shell: cmd
         run: |
-          cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DCMAKE_CXX_FLAGS="-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk"
+          cmake -G Ninja -S gtav -B build-gtav -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DCMAKE_CXX_FLAGS="-msse4.2 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" -DGTAV_GAME_DLL=ON -DGTAV_X86_64_V3=OFF -DREXSDK="%CD%\rexglue-sdk\out\install\win-amd64" -DREX_SDK_SRC="%CD%\rexglue-sdk"
           cmake --build build-gtav
 
       - name: Package files
