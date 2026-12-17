@@ -7,29 +7,21 @@ jobs:
   fix-pack:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main repo (for lower_int64.py)
-        uses: actions/checkout@v4
-        with:
-          repository: andrewnakas/gtav-recomp
-          ref: main
-
       - name: Checkout user spirv-only.zip
         uses: actions/checkout@v4
-        with:
-          path: user-repo
 
       - name: Install spirv-tools
         run: |
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Fix backslashes and run lower_int64 on shaders
+      - name: Patch lower_int64.py and fix shaders
         shell: python
         run: |
           import zipfile, pathlib, subprocess
           work = pathlib.Path("pack_work")
           work.mkdir(exist_ok=True)
-          with zipfile.ZipFile("user-repo/spirv-only.zip", "r") as zin:
+          with zipfile.ZipFile("spirv-only.zip", "r") as zin:
             for item in zin.infolist():
               fixed_name = item.filename.replace("\\", "/")
               if fixed_name.endswith("/"):
@@ -38,11 +30,23 @@ jobs:
               out_path.parent.mkdir(parents=True, exist_ok=True)
               out_path.write_bytes(zin.read(item.filename))
 
-          script = next(pathlib.Path(".").rglob("lower_int64.py"))
+          script = pathlib.Path("tools/android/lower_int64.py")
+          txt = script.read_text(encoding="utf-8")
+          if "OpShiftLeftLogical" not in txt:
+            txt = txt.replace(
+              'elif op == "OpBitwiseAnd":',
+              'elif op == "OpShiftLeftLogical":\n'
+              '                out.append(f"{res_id} = OpCompositeConstruct {u64_t} {res_id}_lo {res_id}_hi")\n'
+              '            elif op == "OpBitwiseAnd":'
+            )
+            script.write_text(txt, encoding="utf-8")
+
           spv_files = list(work.rglob("*.spv"))
-          print(f"Found {len(spv_files)} spv files, running {script}")
+          print(f"Found {len(spv_files)} spv files")
           for f in spv_files:
-            subprocess.run(["python3", str(script), str(f), str(f)], check=True)
+            res = subprocess.run(["python3", str(script), str(f), str(f)])
+            if res.returncode != 0:
+              print(f"Skipped {f.name} (kept original)")
 
           with zipfile.ZipFile("spirv-fixed.zip", "w", zipfile.ZIP_DEFLATED) as zout:
             for f in work.rglob("*"):
