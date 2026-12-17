@@ -208,7 +208,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Enable Android screen rendering & inspect touch overlay
+      - name: Enable Android screen rendering & touch controls
         run: |
           python3 -c '
           import pathlib
@@ -223,14 +223,11 @@ jobs:
                       txt = txt.replace("--headless=true", "--headless=false")
                       txt = txt.replace("--gpu_skip_rendering=true", "--gpu_skip_rendering=false")
                       txt = txt.replace("--window_presenter=false", "--window_presenter=true")
-                      if "TouchOverlay" in txt or "touch" in p.name.lower() or "overlay" in p.name.lower() or "Activity" in p.name:
-                          print("=== FILE:", p)
-                          for i, l in enumerate(txt.splitlines(), 1):
-                              if any(k in l.lower() for k in ("touch", "overlay", "headless", "gamepad", "controller", "visibility", "visible", "gone")):
-                                  print(f"  {i}: {l}")
+                      txt = txt.replace("REXCVAR_DEFINE_BOOL(gtav_touch_controls, false,", "REXCVAR_DEFINE_BOOL(gtav_touch_controls, true,")
+                      txt = txt.replace("\"--gtav_fps_limit=0\"", "\"--gtav_fps_limit=30\", \"--gtav_touch_controls=true\"")
                       if txt != orig:
                           p.write_text(txt, encoding="utf-8")
-                          print("Patched rendering flags in:", p)
+                          print("Patched:", p)
           '
 
       - name: Build the game shell (GTAV_GAME_DLL layout)
