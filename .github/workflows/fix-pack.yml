@@ -1,0 +1,56 @@
+name: Fix SPIR-V Shaders
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fix-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main repo (for lower_int64.py)
+        uses: actions/checkout@v4
+        with:
+          repository: andrewnakas/gtav-recomp
+          ref: main
+
+      - name: Checkout user spirv-only.zip
+        uses: actions/checkout@v4
+        with:
+          path: user-repo
+
+      - name: Install spirv-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y spirv-tools
+
+      - name: Fix backslashes and run lower_int64 on shaders
+        shell: python
+        run: |
+          import zipfile, pathlib, subprocess
+          work = pathlib.Path("pack_work")
+          work.mkdir(exist_ok=True)
+          with zipfile.ZipFile("user-repo/spirv-only.zip", "r") as zin:
+            for item in zin.infolist():
+              fixed_name = item.filename.replace("\\", "/")
+              if fixed_name.endswith("/"):
+                continue
+              out_path = work / fixed_name
+              out_path.parent.mkdir(parents=True, exist_ok=True)
+              out_path.write_bytes(zin.read(item.filename))
+
+          script = next(pathlib.Path(".").rglob("lower_int64.py"))
+          spv_files = list(work.rglob("*.spv"))
+          print(f"Found {len(spv_files)} spv files, running {script}")
+          for f in spv_files:
+            subprocess.run(["python3", str(script), str(f), str(f)], check=True)
+
+          with zipfile.ZipFile("spirv-fixed.zip", "w", zipfile.ZIP_DEFLATED) as zout:
+            for f in work.rglob("*"):
+              if f.is_file():
+                zout.write(f, f.relative_to(work).as_posix())
+
+      - name: Upload fixed shaders
+        uses: actions/upload-artifact@v4
+        with:
+          name: spirv-fixed
+          path: spirv-fixed.zip
