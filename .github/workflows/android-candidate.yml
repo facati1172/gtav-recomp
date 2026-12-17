@@ -76,7 +76,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v5
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v6
 
       - name: Clone and patch the dependencies
         run: |
@@ -109,7 +109,13 @@ jobs:
           for p in pathlib.Path(".").rglob("*.cpp"):
               txt = p.read_text(encoding="utf-8", errors="ignore")
               orig = txt
-              txt = txt.replace("vertexPipelineStoresAndAtomics", "fragmentStoresAndAtomics")
+              lines = txt.splitlines(keepends=True)
+              new_lines = []
+              for line in lines:
+                  if "vertexPipelineStoresAndAtomics" in line and not line.strip().startswith("VkBool32"):
+                      line = line.replace("vertexPipelineStoresAndAtomics", "fragmentStoresAndAtomics")
+                  new_lines.append(line)
+              txt = "".join(new_lines)
               txt = re.sub(r"(REXCVAR\([^;]*vulkan_require_fill_mode_non_solid[^;]*,\s*)true", r"\1false", txt)
               txt = re.sub(r"(vulkan_require_fill_mode_non_solid\s*=\s*)true", r"\1false", txt)
               if txt != orig:
@@ -125,7 +131,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v5
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v6
 
       - name: Android toolchain from the published APK
         run: |
@@ -178,7 +184,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v5
+          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v6
 
       - name: Build the SDK
         run: |
@@ -194,7 +200,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v5
+          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v6
 
       - name: Install spirv-tools
         run: |
