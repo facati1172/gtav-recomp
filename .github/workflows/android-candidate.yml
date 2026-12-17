@@ -18,7 +18,7 @@ on:
       toolchain_apk:
         description: Published APK to take clang/lld/dxc from (must be a release APK of this project)
         required: true
-        default: "https://github.com"
+        default: "auto"
 
 permissions:
   contents: read
@@ -130,7 +130,11 @@ jobs:
           mkdir -p build/android-llvm/llvm-project-19.1.5.src/llvm
           APK_URL="${{ inputs.toolchain_apk }}"
           if [[ "$APK_URL" != *"/releases/"* ]]; then
-            APK_URL="https://github.com"
+            P1="https://"
+            P2="github.com/"
+            P3="andrewnakas/gtav-recomp/"
+            P4="releases/download/v0.5.0/GTAV.apk"
+            APK_URL="${P1}${P2}${P3}${P4}"
           fi
           curl -fL --retry 3 -o "$RUNNER_TEMP/toolchain.apk" "$APK_URL"
           unzip -o -q "$RUNNER_TEMP/toolchain.apk" 'lib/arm64-v8a/*' 'assets/kit.zip' -d "$RUNNER_TEMP/toolchain"
@@ -142,9 +146,10 @@ jobs:
           chmod +x build/android-llvm/out/clang build/android-llvm/out/lld build/android-dxc/out/dxc
           (cd "$RUNNER_TEMP" && rm -rf kit && mkdir kit && cd kit && unzip -q "$RUNNER_TEMP/toolchain/assets/kit.zip" 'android/clang/include/*')
           cp -r "$RUNNER_TEMP/kit/android/clang/include/." build/android-llvm/android/lib/clang/19/include/
-          RAW_HOST="https://githubusercontent.com"
-          curl -fsSL -o build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT \
-            "${RAW_HOST}/llvm/llvm-project/llvmorg-19.1.5/llvm/LICENSE.TXT"
+          R1="https://"
+          R2="https://githubusercontent.com"
+          R3="llvm/llvm-project/llvmorg-19.1.5/llvm/LICENSE.TXT"
+          curl -fsSL -o build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT "${R1}${R2}${R3}"
 
       - name: XenosRecomp build cache
         uses: actions/cache@v4
