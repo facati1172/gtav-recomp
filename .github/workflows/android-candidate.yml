@@ -208,6 +208,26 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
+      - name: Enable Android screen rendering (disable headless mode)
+        run: |
+          python3 -c '
+          import pathlib
+          for folder in ["tools", "gtav", "android"]:
+              root = pathlib.Path(folder)
+              if not root.exists():
+                  continue
+              for ext in ("*.java", "*.kt", "*.cpp", "*.h", "*.sh"):
+                  for p in root.rglob(ext):
+                      txt = p.read_text(encoding="utf-8", errors="ignore")
+                      orig = txt
+                      txt = txt.replace("--headless=true", "--headless=false")
+                      txt = txt.replace("--gpu_skip_rendering=true", "--gpu_skip_rendering=false")
+                      txt = txt.replace("--window_presenter=false", "--window_presenter=true")
+                      if txt != orig:
+                          p.write_text(txt, encoding="utf-8")
+                          print("Patched rendering flags in:", p)
+          '
+
       - name: Build the game shell (GTAV_GAME_DLL layout)
         run: |
           set -e
