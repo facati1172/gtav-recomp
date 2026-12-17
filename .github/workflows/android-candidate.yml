@@ -76,7 +76,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v3
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v4
 
       - name: Clone and patch the dependencies
         run: |
@@ -102,17 +102,27 @@ jobs:
           git -C thirdparty/plume apply "$PWD/plume-gtav.patch"
           git -C thirdparty/XenosRecomp apply "$PWD/xenosrecomp-gtav.patch"
 
-      - name: Bypass vertexPipelineStoresAndAtomics for Mali
+      - name: Bypass unsupported Vulkan features for Mali-G52 MC2
         run: |
           python3 -c '
-          import pathlib
-          for p in pathlib.Path(".").rglob("*.cpp"):
-              if "vulkan" in str(p).lower() and p.suffix == ".h":
-                  continue
-              txt = p.read_text(encoding="utf-8", errors="ignore")
-              if "vertexPipelineStoresAndAtomics" in txt:
-                  p.write_text(txt.replace("vertexPipelineStoresAndAtomics", "fragmentStoresAndAtomics"), encoding="utf-8")
-                  print("Patched:", p)
+          import pathlib, re
+          for ext in ("*.cpp", "*.h", "*.hpp"):
+              for p in pathlib.Path(".").rglob(ext):
+                  name_low = p.name.lower()
+                  if "vulkan" in name_low and p.suffix in (".h", ".hpp"):
+                      continue
+                  txt = p.read_text(encoding="utf-8", errors="ignore")
+                  orig = txt
+                  txt = txt.replace("vertexPipelineStoresAndAtomics", "fragmentStoresAndAtomics")
+                  txt = re.sub(r"(vulkan_require_fill_mode_non_solid\s*,\s*)true", r"\1false", txt)
+                  txt = re.sub(r"(vulkan_require_fill_mode_non_solid\s*=\s*)true", r"\1false", txt)
+                  txt = re.sub(r"(vulkan_require_depth_bounds\s*,\s*)true", r"\1false", txt)
+                  txt = re.sub(r"(vulkan_require_depth_bounds\s*=\s*)true", r"\1false", txt)
+                  txt = re.sub(r"(vulkan_require_geometry_shader\s*,\s*)true", r"\1false", txt)
+                  txt = re.sub(r"(vulkan_require_geometry_shader\s*=\s*)true", r"\1false", txt)
+                  if txt != orig:
+                      p.write_text(txt, encoding="utf-8")
+                      print("Patched:", p)
           '
 
       - name: Save the dependency sources
@@ -123,7 +133,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v3
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v4
 
       - name: Android toolchain from the published APK
         run: |
@@ -176,7 +186,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v3
+          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v4
 
       - name: Build the SDK
         run: |
@@ -192,7 +202,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v3
+          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v4
 
       - name: Install spirv-tools
         run: |
