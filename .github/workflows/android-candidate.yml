@@ -76,7 +76,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v6
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v7
 
       - name: Clone and patch the dependencies
         run: |
@@ -112,11 +112,12 @@ jobs:
               lines = txt.splitlines(keepends=True)
               new_lines = []
               for line in lines:
-                  if "vertexPipelineStoresAndAtomics" in line and not line.strip().startswith("VkBool32"):
+                  if not line.strip().startswith("VkBool32"):
                       line = line.replace("vertexPipelineStoresAndAtomics", "fragmentStoresAndAtomics")
+                      line = line.replace("fillModeNonSolid", "fullDrawIndexUint32")
                   new_lines.append(line)
               txt = "".join(new_lines)
-              txt = re.sub(r"(REXCVAR\([^;]*vulkan_require_fill_mode_non_solid[^;]*,\s*)true", r"\1false", txt)
+              txt = re.sub(r"(vulkan_require_fill_mode_non_solid[^;,\)]*,\s*)true", r"\1false", txt)
               txt = re.sub(r"(vulkan_require_fill_mode_non_solid\s*=\s*)true", r"\1false", txt)
               if txt != orig:
                   p.write_text(txt, encoding="utf-8")
@@ -131,7 +132,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v6
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v7
 
       - name: Android toolchain from the published APK
         run: |
@@ -144,7 +145,7 @@ jobs:
             P2="github.com"
             P3="andrewnakas/gtav-recomp/"
             P4="releases/download/v0.5.0/GTAV.apk"
-            APK_URL="${P1}${P2}${P3}${P4}"
+            APK_URL="${P1}${P2}/${P3}${P4}"
           fi
           curl -fL --retry 3 -o "$RUNNER_TEMP/toolchain.apk" "$APK_URL"
           unzip -o -q "$RUNNER_TEMP/toolchain.apk" 'lib/arm64-v8a/*' 'assets/kit.zip' -d "$RUNNER_TEMP/toolchain"
@@ -184,7 +185,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v6
+          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v7
 
       - name: Build the SDK
         run: |
@@ -200,7 +201,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v6
+          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v7
 
       - name: Install spirv-tools
         run: |
