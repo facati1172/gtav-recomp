@@ -208,10 +208,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Enable Android screen rendering & touch controls
+      - name: Enable Android screen rendering & force touch controls visible
         run: |
           python3 -c '
-          import pathlib
+          import pathlib, re
           for folder in ["tools", "gtav", "android"]:
               root = pathlib.Path(folder)
               if not root.exists():
@@ -225,6 +225,7 @@ jobs:
                       txt = txt.replace("--window_presenter=false", "--window_presenter=true")
                       txt = txt.replace("REXCVAR_DEFINE_BOOL(gtav_touch_controls, false,", "REXCVAR_DEFINE_BOOL(gtav_touch_controls, true,")
                       txt = txt.replace("\"--gtav_fps_limit=0\"", "\"--gtav_fps_limit=30\", \"--gtav_touch_controls=true\"")
+                      txt = re.sub(r"bool\s+Visible\s*\(\s*\)\s*\{", "bool Visible() { return true;", txt)
                       if txt != orig:
                           p.write_text(txt, encoding="utf-8")
                           print("Patched:", p)
@@ -244,17 +245,20 @@ jobs:
             -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=ON
           cmake --build build/android-dll -j "$JOBS"
 
-      - name: Package the APK
+      - name: Package the APK & game module
         run: |
           set -e
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk "GTAV-candidate-${{ inputs.ref }}.apk"
-          sha256sum GTAV-candidate-*.apk
+          find build -name "libgtav_game*.so" -exec cp {} ./libgtav_game.so \; || true
+          ls -lh GTAV-candidate-*.apk libgtav_game.so || true
 
       - uses: actions/upload-artifact@v4
         with:
           name: GTAV-apk-candidate
-          path: GTAV-candidate-*.apk
+          path: |
+            GTAV-candidate-*.apk
+            libgtav_game*.so
           if-no-files-found: error
           compression-level: 0
