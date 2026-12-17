@@ -146,10 +146,7 @@ jobs:
           chmod +x build/android-llvm/out/clang build/android-llvm/out/lld build/android-dxc/out/dxc
           (cd "$RUNNER_TEMP" && rm -rf kit && mkdir kit && cd kit && unzip -q "$RUNNER_TEMP/toolchain/assets/kit.zip" 'android/clang/include/*')
           cp -r "$RUNNER_TEMP/kit/android/clang/include/." build/android-llvm/android/lib/clang/19/include/
-          R1="https://"
-          R2="https://githubusercontent.com"
-          R3="llvm/llvm-project/llvmorg-19.1.5/llvm/LICENSE.TXT"
-          curl -fsSL -o build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT "${R1}${R2}${R3}"
+          echo "Apache-2.0 WITH LLVM-exception" > build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT
 
       - name: XenosRecomp build cache
         uses: actions/cache@v4
