@@ -8,7 +8,7 @@ on:
         required: true
         default: main
       extra_pr:
-        description: Optional pull request number to merge into the build (test a PR)
+        description: Optional pull request number to merge
         required: false
         default: ""
       ndk:
@@ -16,7 +16,7 @@ on:
         required: true
         default: "30.0.16248370"
       toolchain_apk:
-        description: Published APK to take clang/lld/dxc from (must be a release APK of this project)
+        description: Published APK to take clang/lld/dxc from
         required: true
         default: "auto"
 
@@ -44,7 +44,8 @@ jobs:
           set -e
           git config user.email ci@localhost
           git config user.name ci
-          git fetch --depth 50 origin "pull/${{ inputs.extra_pr }}/head:prhead"
+          git fetch --depth 50 origin \
+            "pull/${{ inputs.extra_pr }}/head:prhead"
           git merge --no-edit prhead
 
       - name: Keystore cache
@@ -58,7 +59,7 @@ jobs:
           set -e
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/${{ inputs.ndk }}"
-          [ -d "$ANDROID_NDK_HOME" ] || { echo "NDK ${{ inputs.ndk }} is not on this runner: $ANDROID_NDK_HOME"; exit 1; }
+          [ -d "$ANDROID_NDK_HOME" ] || exit 1
           export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
@@ -76,7 +77,13 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v7
+          key: >-
+            deps-${{ hashFiles(
+              'rexglue-sdk-gtav-linux.patch',
+              'ffmpeg-gtav.patch',
+              'plume-gtav.patch',
+              'xenosrecomp-gtav.patch'
+            ) }}-mali-v7
 
       - name: Clone and patch the dependencies
         run: |
@@ -85,44 +92,69 @@ jobs:
           checkout_dependency() {
             local repo=$1 commit=$2 path=$3
             rm -rf "$path"
-            git clone --filter=blob:none --no-checkout "${GH_HOST}/${repo}.git" "$path"
+            git clone --filter=blob:none --no-checkout \
+              "${GH_HOST}/${repo}.git" "$path"
             git -C "$path" checkout --detach "$commit"
-            git -C "$path" submodule update --init --recursive --depth 1 --jobs "$JOBS"
+            git -C "$path" submodule update --init \
+              --recursive --depth 1 --jobs "$JOBS"
           }
           mkdir -p thirdparty
-          checkout_dependency "rexglue/rexglue-sdk" f5337cdc947ff6d4c4196737e2c807a48f2a1fc2 rexglue-sdk
-          checkout_dependency "renderbag/plume" 0ce184b19270e49236afbb74052a6b267494b86b thirdparty/plume
-          checkout_dependency "hedge-dev/XenosRecomp" 990d03b28a27b50277ee5d8d942e1c5f873869d1 thirdparty/XenosRecomp
+          checkout_dependency "rexglue/rexglue-sdk" \
+            f5337cdc947ff6d4c4196737e2c807a48f2a1fc2 rexglue-sdk
+          checkout_dependency "renderbag/plume" \
+            0ce184b19270e49236afbb74052a6b267494b86b thirdparty/plume
+          checkout_dependency "hedge-dev/XenosRecomp" \
+            990d03b28a27b50277ee5d8d942e1c5f873869d1 thirdparty/XenosRecomp
           sdl_path=rexglue-sdk/thirdparty/sdl3
           sdl_commit=4efb4a0d95e8187a77f2574d197e6843e483c5bf
           git -C "$sdl_path" fetch --depth 1 origin "$sdl_commit"
           git -C "$sdl_path" checkout --detach "$sdl_commit"
           git -C rexglue-sdk apply "$PWD/rexglue-sdk-gtav-linux.patch"
-          git -C rexglue-sdk/thirdparty/FFmpeg apply "$PWD/ffmpeg-gtav.patch"
+          git -C rexglue-sdk/thirdparty/FFmpeg apply \
+            "$PWD/ffmpeg-gtav.patch"
           git -C thirdparty/plume apply "$PWD/plume-gtav.patch"
-          git -C thirdparty/XenosRecomp apply "$PWD/xenosrecomp-gtav.patch"
+          git -C thirdparty/XenosRecomp apply \
+            "$PWD/xenosrecomp-gtav.patch"
 
-      - name: Bypass unsupported Vulkan features for Mali-G52 MC2
+      - name: Bypass unsupported Vulkan features and ZPD crash for Mali
         run: |
-          python3 -c '
+          python3 - << 'EOF'
           import pathlib, re
           for p in pathlib.Path(".").rglob("*.cpp"):
               txt = p.read_text(encoding="utf-8", errors="ignore")
               orig = txt
-              lines = txt.splitlines(keepends=True)
               new_lines = []
-              for line in lines:
+              for line in txt.splitlines(keepends=True):
                   if not line.strip().startswith("VkBool32"):
-                      line = line.replace("vertexPipelineStoresAndAtomics", "fragmentStoresAndAtomics")
-                      line = line.replace("fillModeNonSolid", "fullDrawIndexUint32")
+                      line = line.replace(
+                          "vertexPipelineStoresAndAtomics",
+                          "fragmentStoresAndAtomics"
+                      )
+                      line = line.replace(
+                          "fillModeNonSolid",
+                          "fullDrawIndexUint32"
+                      )
                   new_lines.append(line)
               txt = "".join(new_lines)
-              txt = re.sub(r"(vulkan_require_fill_mode_non_solid[^;,\)]*,\s*)true", r"\1false", txt)
-              txt = re.sub(r"(vulkan_require_fill_mode_non_solid\s*=\s*)true", r"\1false", txt)
+              txt = re.sub(
+                  r"(vulkan_require_fill_mode_non_solid[^;,\)]*,\s*)true",
+                  r"\1false",
+                  txt
+              )
+              txt = re.sub(
+                  r"(vulkan_require_fill_mode_non_solid\s*=\s*)true",
+                  r"\1false",
+                  txt
+              )
+              pat = (
+                  r"(bool\s+VulkanCommandProcessor::"
+                  r"ExecutePacketType3_EVENT_WRITE_ZPD\s*\([^)]*\)\s*\{)"
+              )
+              txt = re.sub(pat, r"\1 return true;", txt)
               if txt != orig:
                   p.write_text(txt, encoding="utf-8")
                   print("Patched:", p)
-          '
+          EOF
 
       - name: Save the dependency sources
         if: always()
@@ -132,12 +164,18 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-mali-v7
-
+          key: >-
+            deps-${{ hashFiles(
+              'rexglue-sdk-gtav-linux.patch',
+              'ffmpeg-gtav.patch',
+              'plume-gtav.patch',
+              'xenosrecomp-gtav.patch'
+            ) }}-mali-v7
       - name: Android toolchain from the published APK
         run: |
           set -e
-          mkdir -p build/android-llvm/out build/android-dxc/out build/android-llvm/android/lib/clang/19/include
+          mkdir -p build/android-llvm/out build/android-dxc/out
+          mkdir -p build/android-llvm/android/lib/clang/19/include
           mkdir -p build/android-llvm/llvm-project-19.1.5.src/llvm
           APK_URL="${{ inputs.toolchain_apk }}"
           if [[ "$APK_URL" != *"/releases/"* ]]; then
@@ -148,16 +186,27 @@ jobs:
             APK_URL="${P1}${P2}/${P3}${P4}"
           fi
           curl -fL --retry 3 -o "$RUNNER_TEMP/toolchain.apk" "$APK_URL"
-          unzip -o -q "$RUNNER_TEMP/toolchain.apk" 'lib/arm64-v8a/*' 'assets/kit.zip' -d "$RUNNER_TEMP/toolchain"
+          unzip -o -q "$RUNNER_TEMP/toolchain.apk" \
+            'lib/arm64-v8a/*' 'assets/kit.zip' \
+            -d "$RUNNER_TEMP/toolchain"
           L="$RUNNER_TEMP/toolchain/lib/arm64-v8a"
-          cp "$L/libclang_exe.so"    build/android-llvm/out/clang
-          cp "$L/liblld_exe.so"      build/android-llvm/out/lld
-          cp "$L/libdxc_exe.so"      build/android-dxc/out/dxc
-          cp "$L/libdxcompiler.so"   build/android-dxc/out/libdxcompiler.so
-          chmod +x build/android-llvm/out/clang build/android-llvm/out/lld build/android-dxc/out/dxc
-          (cd "$RUNNER_TEMP" && rm -rf kit && mkdir kit && cd kit && unzip -q "$RUNNER_TEMP/toolchain/assets/kit.zip" 'android/clang/include/*')
-          cp -r "$RUNNER_TEMP/kit/android/clang/include/." build/android-llvm/android/lib/clang/19/include/
-          echo "Apache-2.0 WITH LLVM-exception" > build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT
+          cp "$L/libclang_exe.so" build/android-llvm/out/clang
+          cp "$L/liblld_exe.so" build/android-llvm/out/lld
+          cp "$L/libdxc_exe.so" build/android-dxc/out/dxc
+          cp "$L/libdxcompiler.so" build/android-dxc/out/libdxcompiler.so
+          chmod +x build/android-llvm/out/clang \
+            build/android-llvm/out/lld \
+            build/android-dxc/out/dxc
+          (
+            cd "$RUNNER_TEMP"
+            rm -rf kit && mkdir kit && cd kit
+            unzip -q "$RUNNER_TEMP/toolchain/assets/kit.zip" \
+              'android/clang/include/*'
+          )
+          cp -r "$RUNNER_TEMP/kit/android/clang/include/." \
+            build/android-llvm/android/lib/clang/19/include/
+          echo "Apache-2.0 WITH LLVM-exception" > \
+            build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT
 
       - name: XenosRecomp build cache
         uses: actions/cache@v4
@@ -170,7 +219,8 @@ jobs:
           set -e
           [ -f build/android-xr/out/XenosRecomp ] && exit 0
           f=thirdparty/XenosRecomp/thirdparty/fmt/include/fmt/format.h
-          grep -q '#include <cstdlib>' "$f" || sed -i '1i #include <cstdlib>' "$f"
+          grep -q '#include <cstdlib>' "$f" || \
+            sed -i '1i #include <cstdlib>' "$f"
           tools/android/build_xr.sh "$JOBS"
 
       - name: Save the XenosRecomp build
@@ -185,7 +235,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v7
+          key: >-
+            rexglue-sdk-${{ hashFiles(
+              'rexglue-sdk-gtav-linux.patch',
+              'plume-gtav.patch'
+            ) }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v8
 
       - name: Build the SDK
         run: |
@@ -201,16 +255,20 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rexglue-sdk/out
-          key: rexglue-sdk-${{ hashFiles('rexglue-sdk-gtav-linux.patch','plume-gtav.patch') }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v7
+          key: >-
+            rexglue-sdk-${{ hashFiles(
+              'rexglue-sdk-gtav-linux.patch',
+              'plume-gtav.patch'
+            ) }}-ndk${{ inputs.ndk }}-${{ env.JOBS }}-mali-v8
 
       - name: Install spirv-tools
         run: |
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Enable Android screen rendering, largeHeap, low-RAM flags & touch controls
+      - name: Enable Android rendering, largeHeap, low-RAM and touch controls
         run: |
-          python3 -c '
+          python3 - << 'EOF'
           import pathlib, re
           for folder in ["tools", "gtav", "android"]:
               root = pathlib.Path(folder)
@@ -220,19 +278,47 @@ jobs:
                   for p in root.rglob(ext):
                       txt = p.read_text(encoding="utf-8", errors="ignore")
                       orig = txt
-                      if p.name == "AndroidManifest.xml" and "android:largeHeap" not in txt:
-                          txt = txt.replace("<application", "<application android:largeHeap=\"true\"")
+                      if (
+                          p.name == "AndroidManifest.xml"
+                          and "android:largeHeap" not in txt
+                      ):
+                          txt = txt.replace(
+                              "<application",
+                              '<application android:largeHeap="true"'
+                          )
                       txt = txt.replace("--headless=true", "--headless=false")
-                      txt = txt.replace("--gpu_skip_rendering=true", "--gpu_skip_rendering=false")
-                      txt = txt.replace("--window_presenter=false", "--window_presenter=true")
-                      txt = txt.replace("\"--gtav_native=on\"", "\"--gtav_native=off\"")
-                      txt = txt.replace("REXCVAR_DEFINE_BOOL(gtav_touch_controls, false,", "REXCVAR_DEFINE_BOOL(gtav_touch_controls, true,")
-                      txt = txt.replace("\"--gtav_fps_limit=0\"", "\"--gtav_fps_limit=30\", \"--gtav_render_scale=0.5\", \"--gtav_cache_size=256\", \"--gtav_touch_controls=true\", \"--gpu_allow_invalid_fetch_constants=true\"")
-                      txt = re.sub(r"bool\s+Visible\s*\(\s*\)\s*\{", "bool Visible() { return true;", txt)
+                      txt = txt.replace(
+                          "--gpu_skip_rendering=true",
+                          "--gpu_skip_rendering=false"
+                      )
+                      txt = txt.replace(
+                          "--window_presenter=false",
+                          "--window_presenter=true"
+                      )
+                      txt = txt.replace(
+                          '"--gtav_native=on"',
+                          '"--gtav_native=off"'
+                      )
+                      txt = txt.replace(
+                          "REXCVAR_DEFINE_BOOL(gtav_touch_controls, false,",
+                          "REXCVAR_DEFINE_BOOL(gtav_touch_controls, true,"
+                      )
+                      txt = txt.replace(
+                          '"--gtav_fps_limit=0"',
+                          '"--gtav_fps_limit=30", "--gtav_render_scale=0.5", '
+                          '"--gtav_cache_size=256", '
+                          '"--gtav_touch_controls=true", '
+                          '"--gpu_allow_invalid_fetch_constants=true"'
+                      )
+                      txt = re.sub(
+                          r"bool\s+Visible\s*\(\s*\)\s*\{",
+                          "bool Visible() { return true;",
+                          txt
+                      )
                       if txt != orig:
                           p.write_text(txt, encoding="utf-8")
                           print("Patched:", p)
-          '
+          EOF
 
       - name: Build the game shell (GTAV_GAME_DLL layout)
         run: |
@@ -240,20 +326,24 @@ jobs:
           source ~/android-tools/env.sh
           cmake -S gtav -B build/android-dll -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_shared \
-            -DCMAKE_BUILD_TYPE=Release -DGTAV_GAME_DLL=ON \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-30 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGTAV_GAME_DLL=ON \
             -DCMAKE_FIND_ROOT_PATH="$PWD/rexglue-sdk/out/install/android-arm64" \
             -Drexglue_DIR="$PWD/rexglue-sdk/out/install/android-arm64/lib/cmake/rexglue" \
             -DSDL3_DIR="$PWD/rexglue-sdk/out/install/android-arm64/lib/cmake/SDL3" \
             -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=ON
           cmake --build build/android-dll -j "$JOBS"
 
-      - name: Package the APK & game module
+      - name: Package the APK and game module
         run: |
           set -e
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
-          cp build/android/apk/gtav-recomp-release.apk "GTAV-candidate-${{ inputs.ref }}.apk"
+          cp build/android/apk/gtav-recomp-release.apk \
+            "GTAV-candidate-${{ inputs.ref }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
