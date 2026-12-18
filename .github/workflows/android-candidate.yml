@@ -1,4 +1,4 @@
-name: Android candidate APK v15
+name: Android candidate APK v16
 
 on:
   workflow_dispatch:
@@ -219,7 +219,6 @@ jobs:
         with:
           path: build/android-xr/out
           key: xr-990d03b2-ndk${{ inputs.ndk }}-v1
-
       - name: XenosRecomp for the phone
         run: |
           set -e
@@ -236,6 +235,7 @@ jobs:
         with:
           path: build/android-xr/out
           key: xr-990d03b2-ndk${{ inputs.ndk }}-v1
+
       - name: ReXGlue SDK for arm64
         uses: actions/cache@v4
         with:
@@ -271,10 +271,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Force Mali CVar defaults, disable headless and show Touch/Menu
+      - name: Force Mali CVar defaults, disable headless and inject launch flags
         run: |
           python3 - << 'EOF'
           import pathlib, re
+
+          print("=== Scanning CVar definitions ===")
+          for p in pathlib.Path(".").rglob("*.cpp"):
+              if "rexglue-sdk" in str(p) or "thirdparty" in str(p):
+                  continue
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              for m in re.finditer(r"REXCVAR_DEFINE_[A-Z0-9_]+\([^\)]+\)", txt):
+                  if any(k in m.group(0) for k in ("render_scale", "compute_resolves", "fps_limit", "touch", "prime", "fetch", "log_level")):
+                      print("FOUND CVAR:", p, "->", m.group(0))
+
           for folder in ["tools", "gtav", "android"]:
               root = pathlib.Path(folder)
               if not root.exists():
@@ -283,25 +293,37 @@ jobs:
                   for p in root.rglob(ext):
                       txt = p.read_text(encoding="utf-8", errors="ignore")
                       orig = txt
-                      if (
-                          p.name == "AndroidManifest.xml"
-                          and "android:largeHeap" not in txt
-                      ):
+                      if p.name == "AndroidManifest.xml" and "android:largeHeap" not in txt:
                           txt = txt.replace(
                               "<application",
                               '<application android:largeHeap="true" android:appCategory="game"'
                           )
-                      txt = txt.replace("--headless=true", "--headless=false")
-                      txt = txt.replace(
-                          "--gpu_skip_rendering=true",
-                          "--gpu_skip_rendering=false"
-                      )
-                      txt = txt.replace(
-                          "--window_presenter=false",
-                          "--window_presenter=true"
-                      )
+                      if "--headless=true" in txt:
+                          txt = txt.replace("--headless=true", "--headless=false")
+                          print("Injected headless=false in:", p)
+                      if "--gpu_skip_rendering=true" in txt:
+                          txt = txt.replace("--gpu_skip_rendering=true", "--gpu_skip_rendering=false")
+                      if "--window_presenter=false" in txt:
+                          txt = txt.replace("--window_presenter=false", "--window_presenter=true")
+
+                      # Inject fast flags right after --window_presenter=true in Java/Kotlin/C++
+                      if '"--window_presenter=true"' in txt:
+                          extra = (
+                              '"--window_presenter=true", '
+                              '"--gtav_native_render_scale=0.25", '
+                              '"--gtav_native_compute_resolves=false", '
+                              '"--gtav_android_main_prime=true", '
+                              '"--gtav_fps_limit=30", '
+                              '"--gtav_touch_controls=true", '
+                              '"--gpu_allow_invalid_fetch_constants=true", '
+                              '"--log_level=1"'
+                          )
+                          txt = txt.replace('"--window_presenter=true"', extra)
+                          print("Injected fast launch flags in:", p)
+
+                      # Also patch REXCVAR defaults directly regardless of whitespace/newlines
                       txt = re.sub(
-                          r"(REXCVAR_DEFINE_FLOAT\s*\(\s*gtav_native_render_scale\s*,\s*)[^,]+",
+                          r"(REXCVAR_DEFINE_FLOAT\s*\(\s*gtav_native_render_scale\s*,\s*)[^,\)]+",
                           r"\1 0.25f",
                           txt
                       )
@@ -316,7 +338,7 @@ jobs:
                           txt
                       )
                       txt = re.sub(
-                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_fps_limit\s*,\s*)[^,]+",
+                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_fps_limit\s*,\s*)[^,\)]+",
                           r"\1 30",
                           txt
                       )
@@ -331,7 +353,7 @@ jobs:
                           txt
                       )
                       txt = re.sub(
-                          r"((?:bool|auto)\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^)]*\)\s*(?:const\s*)?\{)",
+                          r"((?:bool|auto)\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^\)]*\)\s*(?:const\s*)?\{)",
                           r"\1 return true;",
                           txt
                       )
@@ -363,14 +385,14 @@ jobs:
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk \
-            "GTAV-candidate-v15-${{ inputs.ref }}.apk"
-          mkdir -p out-v15
-          cp "GTAV-candidate-v15-${{ inputs.ref }}.apk" out-v15/
-          find build -name "libgtav_game*.so" -exec cp {} out-v15/ \;
+            "GTAV-candidate-v16-${{ inputs.ref }}.apk"
+          mkdir -p out-v16
+          cp "GTAV-candidate-v16-${{ inputs.ref }}.apk" out-v16/
+          find build -name "libgtav_game*.so" -exec cp {} out-v16/ \;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GTAV-apk-candidate-v15
-          path: out-v15/*
+          name: GTAV-apk-candidate-v16
+          path: out-v16/*
           if-no-files-found: error
           compression-level: 0
