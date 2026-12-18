@@ -1,4 +1,4 @@
-name: Android candidate APK v14
+name: Android candidate APK v15
 
 on:
   workflow_dispatch:
@@ -236,7 +236,6 @@ jobs:
         with:
           path: build/android-xr/out
           key: xr-990d03b2-ndk${{ inputs.ndk }}-v1
-
       - name: ReXGlue SDK for arm64
         uses: actions/cache@v4
         with:
@@ -271,19 +270,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y spirv-tools
-      - name: Inject Mali max-speed flags and force Touch/Menu overlay
+
+      - name: Force Mali CVar defaults, disable headless and show Touch/Menu
         run: |
           python3 - << 'EOF'
           import pathlib, re
-          FAST_FLAGS = (
-              '"--headless=false", '
-              '"--gtav_native_render_scale=0.25", '
-              '"--gtav_native_compute_resolves=false", '
-              '"--gtav_android_main_prime=true", '
-              '"--gtav_fps_limit=30", '
-              '"--gpu_allow_invalid_fetch_constants=true", '
-              '"--log_level=0"'
-          )
           for folder in ["tools", "gtav", "android"]:
               root = pathlib.Path(folder)
               if not root.exists():
@@ -300,7 +291,6 @@ jobs:
                               "<application",
                               '<application android:largeHeap="true" android:appCategory="game"'
                           )
-                      txt = txt.replace('"--headless=true"', FAST_FLAGS)
                       txt = txt.replace("--headless=true", "--headless=false")
                       txt = txt.replace(
                           "--gpu_skip_rendering=true",
@@ -311,7 +301,37 @@ jobs:
                           "--window_presenter=true"
                       )
                       txt = re.sub(
-                          r"(bool\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^)]*\)\s*(?:const\s*)?\{)",
+                          r"(REXCVAR_DEFINE_FLOAT\s*\(\s*gtav_native_render_scale\s*,\s*)[^,]+",
+                          r"\1 0.25f",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_compute_resolves\s*,\s*)true",
+                          r"\1false",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_android_main_prime\s*,\s*)false",
+                          r"\1true",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_fps_limit\s*,\s*)[^,]+",
+                          r"\1 30",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gpu_allow_invalid_fetch_constants\s*,\s*)false",
+                          r"\1true",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_touch_controls\s*,\s*)false",
+                          r"\1true",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"((?:bool|auto)\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^)]*\)\s*(?:const\s*)?\{)",
                           r"\1 return true;",
                           txt
                       )
@@ -343,11 +363,14 @@ jobs:
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk \
-            "GTAV-candidate-v14-${{ inputs.ref }}.apk"
+            "GTAV-candidate-v15-${{ inputs.ref }}.apk"
+          mkdir -p out-v15
+          cp "GTAV-candidate-v15-${{ inputs.ref }}.apk" out-v15/
+          find build -name "libgtav_game*.so" -exec cp {} out-v15/ \;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GTAV-apk-candidate-v14
-          path: GTAV-candidate-v14-*.apk
+          name: GTAV-apk-candidate-v15
+          path: out-v15/*
           if-no-files-found: error
           compression-level: 0
