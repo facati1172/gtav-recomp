@@ -1,4 +1,4 @@
-name: Android candidate APK v16
+name: Android candidate APK v17 (Mali FPS + Controls)
 
 on:
   workflow_dispatch:
@@ -235,7 +235,6 @@ jobs:
         with:
           path: build/android-xr/out
           key: xr-990d03b2-ndk${{ inputs.ndk }}-v1
-
       - name: ReXGlue SDK for arm64
         uses: actions/cache@v4
         with:
@@ -271,19 +270,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Force Mali CVar defaults, disable headless and inject launch flags
+      - name: Force Mali CVar defaults, unlock render_scale and inject launch flags
         run: |
           python3 - << 'EOF'
           import pathlib, re
-
-          print("=== Scanning CVar definitions ===")
-          for p in pathlib.Path(".").rglob("*.cpp"):
-              if "rexglue-sdk" in str(p) or "thirdparty" in str(p):
-                  continue
-              txt = p.read_text(encoding="utf-8", errors="ignore")
-              for m in re.finditer(r"REXCVAR_DEFINE_[A-Z0-9_]+\([^\)]+\)", txt):
-                  if any(k in m.group(0) for k in ("render_scale", "compute_resolves", "fps_limit", "touch", "prime", "fetch", "log_level")):
-                      print("FOUND CVAR:", p, "->", m.group(0))
 
           for folder in ["tools", "gtav", "android"]:
               root = pathlib.Path(folder)
@@ -300,17 +290,19 @@ jobs:
                           )
                       if "--headless=true" in txt:
                           txt = txt.replace("--headless=true", "--headless=false")
-                          print("Injected headless=false in:", p)
                       if "--gpu_skip_rendering=true" in txt:
                           txt = txt.replace("--gpu_skip_rendering=true", "--gpu_skip_rendering=false")
                       if "--window_presenter=false" in txt:
                           txt = txt.replace("--window_presenter=false", "--window_presenter=true")
 
-                      # Inject fast flags right after --window_presenter=true in Java/Kotlin/C++
                       if '"--window_presenter=true"' in txt:
                           extra = (
                               '"--window_presenter=true", '
-                              '"--gtav_native_render_scale=0.25", '
+                              '"--gtav_native_render_scale=0.20", '
+                              '"--gtav_native_texture_min_lod=1", '
+                              '"--gtav_native_max_anisotropy=1", '
+                              '"--gtav_native_coarse_shading=2", '
+                              '"--gtav_native_fps=true", '
                               '"--gtav_native_compute_resolves=false", '
                               '"--gtav_android_main_prime=true", '
                               '"--gtav_fps_limit=30", '
@@ -321,10 +313,32 @@ jobs:
                           txt = txt.replace('"--window_presenter=true"', extra)
                           print("Injected fast launch flags in:", p)
 
-                      # Also patch REXCVAR defaults directly regardless of whitespace/newlines
+                      txt = txt.replace(
+                          "std::clamp(REXCVAR_GET(gtav_native_render_scale), 0.5, 1.0)",
+                          "std::clamp(REXCVAR_GET(gtav_native_render_scale), 0.12, 1.0)"
+                      )
+                      txt = txt.replace(
+                          "#define GTAV_RENDER_SCALE_DEFAULT 0.75",
+                          "#define GTAV_RENDER_SCALE_DEFAULT 0.20"
+                      )
                       txt = re.sub(
-                          r"(REXCVAR_DEFINE_FLOAT\s*\(\s*gtav_native_render_scale\s*,\s*)[^,\)]+",
-                          r"\1 0.25f",
+                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_max_anisotropy\s*,\s*)16",
+                          r"\1 1",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_texture_min_lod\s*,\s*)0",
+                          r"\1 1",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_coarse_shading\s*,\s*)0",
+                          r"\1 2",
+                          txt
+                      )
+                      txt = re.sub(
+                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_fps\s*,\s*)false",
+                          r"\1true",
                           txt
                       )
                       txt = re.sub(
@@ -385,14 +399,14 @@ jobs:
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk \
-            "GTAV-candidate-v16-${{ inputs.ref }}.apk"
-          mkdir -p out-v16
-          cp "GTAV-candidate-v16-${{ inputs.ref }}.apk" out-v16/
-          find build -name "libgtav_game*.so" -exec cp {} out-v16/ \;
+            "GTAV-candidate-v17-${{ inputs.ref }}.apk"
+          mkdir -p out-v17
+          cp "GTAV-candidate-v17-${{ inputs.ref }}.apk" out-v17/
+          find build -name "libgtav_game*.so" -exec cp {} out-v17/ \;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GTAV-apk-candidate-v16
-          path: out-v16/*
+          name: GTAV-apk-candidate-v17
+          path: out-v17/*
           if-no-files-found: error
           compression-level: 0
