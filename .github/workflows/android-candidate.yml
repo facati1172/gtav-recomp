@@ -1,4 +1,4 @@
-name: Android candidate APK v17 (Mali FPS + Controls)
+name: Android candidate APK v18 (Mali Max-FPS + Touch Fix)
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
       ref:
         description: Branch, tag or commit to build
         required: true
-        default: main
+        default: max-perf
       extra_pr:
         description: Optional pull request number to merge
         required: false
@@ -213,7 +213,6 @@ jobs:
             build/android-llvm/android/lib/clang/19/include/
           echo "Apache-2.0 WITH LLVM-exception" > \
             build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT
-
       - name: XenosRecomp build cache
         uses: actions/cache@v4
         with:
@@ -270,7 +269,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Force Mali CVar defaults, unlock render_scale and inject launch flags
+      - name: Force Mali CVar defaults, unlock render_scale, fix TouchOverlay & launch flags
         run: |
           python3 - << 'EOF'
           import pathlib, re
@@ -279,7 +278,7 @@ jobs:
               root = pathlib.Path(folder)
               if not root.exists():
                   continue
-              for ext in ("*.java", "*.kt", "*.cpp", "*.h", "*.sh", "*.xml"):
+              for ext in ("*.java", "*.kt", "*.cpp", "*.h", "*.sh", "*.xml", "CMakeLists.txt"):
                   for p in root.rglob(ext):
                       txt = p.read_text(encoding="utf-8", errors="ignore")
                       orig = txt
@@ -288,89 +287,67 @@ jobs:
                               "<application",
                               '<application android:largeHeap="true" android:appCategory="game"'
                           )
+                      if p.name == "CMakeLists.txt" and "VSMenu -HV 2021 -spirv" in txt:
+                          txt = txt.replace(
+                              "VSMenu -HV 2021 -spirv",
+                              "VSMenu -HV 2021 -spirv -fspv-target-env=vulkan1.1"
+                          )
+                          txt = txt.replace(
+                              "PSMenu -HV 2021 -spirv",
+                              "PSMenu -HV 2021 -spirv -fspv-target-env=vulkan1.1"
+                          )
                       if "--headless=true" in txt:
                           txt = txt.replace("--headless=true", "--headless=false")
                       if "--gpu_skip_rendering=true" in txt:
                           txt = txt.replace("--gpu_skip_rendering=true", "--gpu_skip_rendering=false")
                       if "--window_presenter=false" in txt:
                           txt = txt.replace("--window_presenter=false", "--window_presenter=true")
-
                       if '"--window_presenter=true"' in txt:
                           extra = (
                               '"--window_presenter=true", '
-                              '"--gtav_native_render_scale=0.20", '
-                              '"--gtav_native_texture_min_lod=1", '
+                              '"--gtav_native_render_scale=0.18", '
+                              '"--gtav_native_texture_min_lod=2", '
                               '"--gtav_native_max_anisotropy=1", '
                               '"--gtav_native_coarse_shading=2", '
                               '"--gtav_native_fps=true", '
                               '"--gtav_native_compute_resolves=false", '
+                              '"--gtav_native_hold_lost_frames=false", '
+                              '"--gtav_native_tile_penumbra_all=false", '
+                              '"--gtav_native_compile=false", '
+                              '"--gtav_native_save_missing_shaders=false", '
                               '"--gtav_android_main_prime=true", '
                               '"--gtav_fps_limit=30", '
                               '"--gtav_touch_controls=true", '
                               '"--gpu_allow_invalid_fetch_constants=true", '
-                              '"--log_level=1"'
+                              '"--log_level=error"'
                           )
                           txt = txt.replace('"--window_presenter=true"', extra)
                           print("Injected fast launch flags in:", p)
-
                       txt = txt.replace(
                           "std::clamp(REXCVAR_GET(gtav_native_render_scale), 0.5, 1.0)",
-                          "std::clamp(REXCVAR_GET(gtav_native_render_scale), 0.12, 1.0)"
+                          "std::clamp(REXCVAR_GET(gtav_native_render_scale), 0.10, 1.0)"
                       )
                       txt = txt.replace(
                           "#define GTAV_RENDER_SCALE_DEFAULT 0.75",
-                          "#define GTAV_RENDER_SCALE_DEFAULT 0.20"
+                          "#define GTAV_RENDER_SCALE_DEFAULT 0.18"
                       )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_max_anisotropy\s*,\s*)16",
-                          r"\1 1",
-                          txt
+                      txt = txt.replace(
+                          "#define GTAV_NATIVE_COMPILE_DEFAULT true",
+                          "#define GTAV_NATIVE_COMPILE_DEFAULT false"
                       )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_texture_min_lod\s*,\s*)0",
-                          r"\1 1",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_coarse_shading\s*,\s*)0",
-                          r"\1 2",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_fps\s*,\s*)false",
-                          r"\1true",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_compute_resolves\s*,\s*)true",
-                          r"\1false",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_android_main_prime\s*,\s*)false",
-                          r"\1true",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_fps_limit\s*,\s*)[^,\)]+",
-                          r"\1 30",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gpu_allow_invalid_fetch_constants\s*,\s*)false",
-                          r"\1true",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_touch_controls\s*,\s*)false",
-                          r"\1true",
-                          txt
-                      )
-                      txt = re.sub(
-                          r"((?:bool|auto)\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^\)]*\)\s*(?:const\s*)?\{)",
-                          r"\1 return true;",
-                          txt
-                      )
+                      txt = re.sub(r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_max_anisotropy\s*,\s*)16", r"\1 1", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_texture_min_lod\s*,\s*)0", r"\1 2", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_native_coarse_shading\s*,\s*)0", r"\1 2", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_fps\s*,\s*)false", r"\1true", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_compute_resolves\s*,\s*)true", r"\1false", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_hold_lost_frames\s*,\s*)true", r"\1false", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_native_tile_penumbra_all\s*,\s*)true", r"\1false", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_android_main_prime\s*,\s*)false", r"\1true", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_fps_limit\s*,\s*)[^,\)]+", r"\1 30", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gpu_allow_invalid_fetch_constants\s*,\s*)false", r"\1true", txt)
+                      txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_touch_controls\s*,\s*)false", r"\1true", txt)
+                      txt = re.sub(r"(bool\s+RealPadConnected\s*\([^\)]*\)\s*\{)", r"\1 return false;", txt)
+                      txt = re.sub(r"((?:bool|auto)\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^\)]*\)\s*(?:const\s*)?\{)", r"\1 return true;", txt)
                       if txt != orig:
                           p.write_text(txt, encoding="utf-8")
                           print("Patched App:", p)
@@ -399,14 +376,14 @@ jobs:
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk \
-            "GTAV-candidate-v17-${{ inputs.ref }}.apk"
-          mkdir -p out-v17
-          cp "GTAV-candidate-v17-${{ inputs.ref }}.apk" out-v17/
-          find build -name "libgtav_game*.so" -exec cp {} out-v17/ \;
+            "GTAV-candidate-v18-${{ inputs.ref }}.apk"
+          mkdir -p out-v18
+          cp "GTAV-candidate-v18-${{ inputs.ref }}.apk" out-v18/
+          find build -name "libgtav_game*.so" -exec cp {} out-v18/ \;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GTAV-apk-candidate-v17
-          path: out-v17/*
+          name: GTAV-apk-candidate-v18
+          path: out-v18/*
           if-no-files-found: error
           compression-level: 0
