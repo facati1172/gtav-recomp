@@ -1,4 +1,4 @@
-name: Android candidate APK
+name: Android candidate APK v13
 
 on:
   workflow_dispatch:
@@ -266,7 +266,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y spirv-tools
 
-      - name: Enable Android rendering, largeHeap, low-RAM and touch controls
+      - name: Enable Android rendering, largeHeap and Mali speed optimizations
         run: |
           python3 - << 'EOF'
           import pathlib, re
@@ -284,7 +284,7 @@ jobs:
                       ):
                           txt = txt.replace(
                               "<application",
-                              '<application android:largeHeap="true"'
+                              '<application android:largeHeap="true" android:appCategory="game"'
                           )
                       txt = txt.replace("--headless=true", "--headless=false")
                       txt = txt.replace(
@@ -296,19 +296,12 @@ jobs:
                           "--window_presenter=true"
                       )
                       txt = txt.replace(
-                          '"--gtav_native=on"',
-                          '"--gtav_native=off"'
-                      )
-                      txt = txt.replace(
-                          "REXCVAR_DEFINE_BOOL(gtav_touch_controls, false,",
-                          "REXCVAR_DEFINE_BOOL(gtav_touch_controls, true,"
-                      )
-                      txt = txt.replace(
                           '"--gtav_fps_limit=0"',
-                          '"--gtav_fps_limit=30", "--gtav_render_scale=0.5", '
-                          '"--gtav_cache_size=256", '
-                          '"--gtav_touch_controls=true", '
-                          '"--gpu_allow_invalid_fetch_constants=true"'
+                          '"--gtav_fps_limit=0", '
+                          '"--gtav_native_render_scale=0.35", '
+                          '"--gtav_android_main_prime=true", '
+                          '"--gpu_allow_invalid_fetch_constants=true", '
+                          '"--log_level=1"'
                       )
                       txt = re.sub(
                           r"bool\s+Visible\s*\(\s*\)\s*\{",
@@ -343,11 +336,11 @@ jobs:
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk \
-            "GTAV-candidate-${{ inputs.ref }}.apk"
+            "GTAV-candidate-v13-${{ inputs.ref }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GTAV-apk-candidate
-          path: GTAV-candidate-*.apk
+          name: GTAV-apk-candidate-v13
+          path: GTAV-candidate-v13-*.apk
           if-no-files-found: error
           compression-level: 0
