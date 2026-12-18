@@ -1,4 +1,4 @@
-name: Android candidate APK v18 (Mali Max-FPS + Touch Fix)
+name: Android candidate APK v19 (Mali Ultra-Low + Forced Touch/Menu + Info Log)
 
 on:
   workflow_dispatch:
@@ -305,7 +305,7 @@ jobs:
                       if '"--window_presenter=true"' in txt:
                           extra = (
                               '"--window_presenter=true", '
-                              '"--gtav_native_render_scale=0.18", '
+                              '"--gtav_native_render_scale=0.14", '
                               '"--gtav_native_texture_min_lod=2", '
                               '"--gtav_native_max_anisotropy=1", '
                               '"--gtav_native_coarse_shading=2", '
@@ -319,7 +319,7 @@ jobs:
                               '"--gtav_fps_limit=30", '
                               '"--gtav_touch_controls=true", '
                               '"--gpu_allow_invalid_fetch_constants=true", '
-                              '"--log_level=error"'
+                              '"--log_level=info"'
                           )
                           txt = txt.replace('"--window_presenter=true"', extra)
                           print("Injected fast launch flags in:", p)
@@ -329,7 +329,7 @@ jobs:
                       )
                       txt = txt.replace(
                           "#define GTAV_RENDER_SCALE_DEFAULT 0.75",
-                          "#define GTAV_RENDER_SCALE_DEFAULT 0.18"
+                          "#define GTAV_RENDER_SCALE_DEFAULT 0.14"
                       )
                       txt = txt.replace(
                           "#define GTAV_NATIVE_COMPILE_DEFAULT true",
@@ -346,9 +346,12 @@ jobs:
                       txt = re.sub(r"(REXCVAR_DEFINE_INT32\s*\(\s*gtav_fps_limit\s*,\s*)[^,\)]+", r"\1 30", txt)
                       txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gpu_allow_invalid_fetch_constants\s*,\s*)false", r"\1true", txt)
                       txt = re.sub(r"(REXCVAR_DEFINE_BOOL\s*\(\s*gtav_touch_controls\s*,\s*)false", r"\1true", txt)
-                      txt = re.sub(r"(bool\s+RealPadConnected\s*\([^\)]*\)\s*\{)", r"\1 return false;", txt)
                       if p.name == "touch_controls.cpp":
-                          txt = re.sub(r"((?:bool|auto)\s+(?:[A-Za-z0-9_]+::)?Visible\s*\([^\)]*\)\s*(?:const\s*)?\{)", r"\1 return true;", txt)
+                          txt = txt.replace("if (!REXCVAR_GET(gtav_touch_controls))", "if (false)")
+                          txt = txt.replace("if (RealPadConnected())", "if (false)")
+                          txt = re.sub(r"(bool\s+RealPadConnected\s*\([^\)]*\)\s*\{)", r"\1 return false;", txt)
+                          txt = re.sub(r"(bool\s+Visible\s*\([^\)]*\)\s*\{)", r"\1 return true;", txt)
+                          print("Forced touch_controls.cpp always visible!")
                       if txt != orig:
                           p.write_text(txt, encoding="utf-8")
                           print("Patched App:", p)
@@ -377,14 +380,14 @@ jobs:
           source ~/android-tools/env.sh
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk \
-            "GTAV-candidate-v18-${{ inputs.ref }}.apk"
-          mkdir -p out-v18
-          cp "GTAV-candidate-v18-${{ inputs.ref }}.apk" out-v18/
-          find build -name "libgtav_game*.so" -exec cp {} out-v18/ \;
+            "GTAV-candidate-v19-${{ inputs.ref }}.apk"
+          mkdir -p out-v19
+          cp "GTAV-candidate-v19-${{ inputs.ref }}.apk" out-v19/
+          find build -name "libgtav_game*.so" -exec cp {} out-v19/ \;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GTAV-apk-candidate-v18
-          path: out-v18/*
+          name: GTAV-apk-candidate-v19
+          path: out-v19/*
           if-no-files-found: error
           compression-level: 0
